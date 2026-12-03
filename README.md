@@ -122,6 +122,11 @@ It also uses [Orthanc](https://www.orthanc-server.com/), a popular open-source P
 
 This is the primary and easiest deployment pattern. Follow these [instructions](doc/deploy-all-aws.md) to provision the required resources using AWS CloudFormation, and configure the solution.
 
+Notes for new and existing stacks:
+
+* **Docker Hub pull limits:** the Orthanc image builds `FROM orthancteam/orthanc` on Docker Hub. CodeBuild pulls it anonymously from shared IP addresses, so a build can fail with `toomanyrequests: You have reached your unauthenticated pull rate limit`. To avoid this, create an [Amazon ECR pull through cache rule](https://docs.aws.amazon.com/AmazonECR/latest/userguide/pull-through-cache.html) for Docker Hub (it requires Docker Hub credentials in AWS Secrets Manager), then change the `FROM` line in `dockerfile/orthanc.Dockerfile` on your branch to the cached image, `<account>.dkr.ecr.<region>.amazonaws.com/<prefix>/orthancteam/orthanc`.
+* **Aurora version on stack updates:** the template uses Aurora PostgreSQL 15.19. Updating an existing stack that runs an older 15.x minor version upgrades the database cluster, which interrupts database connections for a few minutes. Plan the update for a maintenance window. To stay on your current version, first check it with `aws rds describe-db-clusters --db-cluster-identifier <cluster> --query 'DBClusters[0].EngineVersion'`, then set `EngineVersion` in your copy of the template to that value before updating. CloudFormation can't move a cluster to an older version, so don't set a version lower than the one the cluster runs.
+
 ### Other deployment patterns
 
 The first Orthanc server and the de-identifier can be deployed either on AWS, or on premises if you choose to send already de-identified data to the cloud. Moreover, if you already have an on-premises system to de-identify medical images, you can choose to not deploy the first Orthanc server and the de-identifier, and forward the medical images directly to the second Orthanc server.
