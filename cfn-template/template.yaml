@@ -301,7 +301,7 @@ Resources:
     Type: AWS::Lambda::Function
     Properties:
       Handler: index.handler
-      Runtime: python3.8
+      Runtime: python3.12
       Timeout: 30
       Role: !GetAtt S3PutLambdaRole.Arn
       Code:
@@ -1061,7 +1061,7 @@ Resources:
     Properties:
       Handler: index.handler
       Role: !GetAtt BuildLambdaFunctionRole.Arn
-      Runtime: python3.8
+      Runtime: python3.12
       MemorySize: 128
       Timeout: 900
       Code:
