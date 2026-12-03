@@ -1085,8 +1085,10 @@ Resources:
                   status = build['buildStatus']
                   if status == "SUCCEEDED":
                     cfnresponse.send(event, context, cfnresponse.SUCCESS, {})
+                    return
                   elif status != "IN_PROGRESS":
                     cfnresponse.send(event, context, cfnresponse.FAILED, None)
+                    return
               else:
                 cfnresponse.send(event, context, cfnresponse.SUCCESS, None)
             except Exception as e:
