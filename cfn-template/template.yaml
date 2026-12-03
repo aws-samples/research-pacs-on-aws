@@ -982,6 +982,7 @@ Resources:
       
   CognitoUserToGroup:
     Type: AWS::Cognito::UserPoolUserToGroupAttachment
+    DependsOn: CognitoGroupAdmin
     Properties: 
       GroupName: admin
       Username: !Ref CognitoAdminUser
