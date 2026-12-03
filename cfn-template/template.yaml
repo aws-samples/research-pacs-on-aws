@@ -1143,7 +1143,7 @@ Resources:
           - Name: PRESIGNED_URL
             Type: PLAINTEXT
             Value: !Ref BuildProjectCertificateWaitHandle
-        Image: aws/codebuild/amazonlinux2-x86_64-standard:3.0
+        Image: aws/codebuild/amazonlinux2-x86_64-standard:4.0
         Type: LINUX_CONTAINER
       Name: !Sub ${AWS::StackName}-Certificate
       ServiceRole: !GetAtt BuildRole.Arn
@@ -1189,7 +1189,7 @@ Resources:
         Type: NO_ARTIFACTS
       Environment:
         ComputeType: BUILD_GENERAL1_SMALL
-        Image: aws/codebuild/amazonlinux2-x86_64-standard:3.0
+        Image: aws/codebuild/amazonlinux2-x86_64-standard:4.0
         PrivilegedMode: true
         Type: LINUX_CONTAINER
       Name: !Sub ${AWS::StackName}-ChangePooler
@@ -1232,7 +1232,7 @@ Resources:
         Type: NO_ARTIFACTS
       Environment:
         ComputeType: BUILD_GENERAL1_SMALL
-        Image: aws/codebuild/amazonlinux2-x86_64-standard:3.0
+        Image: aws/codebuild/amazonlinux2-x86_64-standard:4.0
         PrivilegedMode: true
         Type: LINUX_CONTAINER
       Name: !Sub ${AWS::StackName}-DeIdentifier
@@ -1275,7 +1275,7 @@ Resources:
         Type: NO_ARTIFACTS
       Environment:
         ComputeType: BUILD_GENERAL1_SMALL
-        Image: aws/codebuild/amazonlinux2-x86_64-standard:3.0
+        Image: aws/codebuild/amazonlinux2-x86_64-standard:4.0
         PrivilegedMode: true
         Type: LINUX_CONTAINER
       Name: !Sub ${AWS::StackName}-Website
@@ -1318,7 +1318,7 @@ Resources:
         Type: NO_ARTIFACTS
       Environment:
         ComputeType: BUILD_GENERAL1_SMALL
-        Image: aws/codebuild/amazonlinux2-x86_64-standard:3.0
+        Image: aws/codebuild/amazonlinux2-x86_64-standard:4.0
         PrivilegedMode: true
         Type: LINUX_CONTAINER
       Name: !Sub ${AWS::StackName}-WebsiteWorker
@@ -1361,7 +1361,7 @@ Resources:
         Type: NO_ARTIFACTS
       Environment:
         ComputeType: BUILD_GENERAL1_LARGE
-        Image: aws/codebuild/amazonlinux2-x86_64-standard:3.0
+        Image: aws/codebuild/amazonlinux2-x86_64-standard:4.0
         PrivilegedMode: true
         Type: LINUX_CONTAINER
       Name: !Sub ${AWS::StackName}-Orthanc
