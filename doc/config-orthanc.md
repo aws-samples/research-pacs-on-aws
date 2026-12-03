@@ -1,6 +1,6 @@
 # Orthanc Configuration
 
-The Docker image built as part of this solution using this [Dockerfile](../dockerfile/orthanc.Dockerfile) extends the [Osimis Orthanc Docker](https://book.orthanc-server.com/users/docker-osimis.html) image (see [Docker Hub repository](https://hub.docker.com/r/osimis/orthanc)) and uses the [Cloud Object Storage plugin](https://book.orthanc-server.com/plugins/object-storage.html) for Amazon S3.
+The Docker image built as part of this solution using this [Dockerfile](../dockerfile/orthanc.Dockerfile) extends the [orthancteam/orthanc](https://orthanc.uclouvain.be/book/users/docker-orthancteam.html) image (see [Docker Hub repository](https://hub.docker.com/r/orthancteam/orthanc); formerly `osimis/orthanc`) and uses its [Cloud Object Storage plugin](https://orthanc.uclouvain.be/book/plugins/object-storage.html) for Amazon S3. The plugin is included in the base image, so the solution doesn't compile it. The version of the base image is set by the CloudFormation parameter `OrthancDockerVersion` (tested with 24.5.1).
 
 ## How it works
 

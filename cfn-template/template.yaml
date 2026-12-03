@@ -137,20 +137,18 @@ Parameters:
       Branch of the GitHub repository to use
   OrthancDockerVersion:
     Type: String
-    Default: latest
+    Default: "24.5.1"
     Description: >
-      Version of the Orthancteam Docker image to use. By default, the solution uses the latest version 
-      available. You can provide a specific version listed at 
-      https://hub.docker.com/r/orthancteam/orthanc/tags
-      The solution was successfully test with the version 24.5.1
+      Version of the orthancteam/orthanc Docker image to use (see
+      https://hub.docker.com/r/orthancteam/orthanc/tags). The image includes the AWS S3 storage
+      plugin. The solution was tested with version 24.5.1.
   S3PluginBranch:
     Type: String
     Default: default
     Description: >
-      Branch of the Cloud Object Storage plugin to use. By default, the solution uses the latest version 
-      available (branch "default"). You can provide a specific version listed at 
-      https://hg.orthanc-server.com/orthanc-object-storage/branches. 
-      The solution was successfully test with the branch 1.3.3
+      Deprecated and no longer used. The Orthanc image now uses the AWS S3 storage plugin included in
+      the orthancteam/orthanc image instead of compiling it. Kept so that existing stacks can be
+      updated with their current parameters.
   RekognitionRegion:
     Type: String
     Description: >
@@ -242,9 +240,9 @@ Metadata:
       GitHubRepoBranch:
         default: GitHub Repository Branch
       OrthancDockerVersion:
-        default: Osimis Orthanc Docker
+        default: Orthanc Docker Image Version
       S3PluginBranch:
-        default: S3 Plugin Branch
+        default: S3 Plugin Branch (deprecated, unused)
       RekognitionRegion:
         default: AWS Region for Rekognition
 
@@ -1381,7 +1379,8 @@ Resources:
               commands:
                 - echo Building the Docker image...
                 - wget -O Dockerfile ${GitHubRepoURL}/raw/${GitHubRepoBranch}/dockerfile/orthanc.Dockerfile
-                - docker build --build-arg REPO_URL="${GitHubRepoURL}" --build-arg REPO_BRANCH="${GitHubRepoBranch}" --build-arg ORTHANC_VERSION="${OrthancDockerVersion}" --build-arg S3_PLUGIN_BRANCH="${S3PluginBranch}" -t ${RepositoryOrthanc}:latest .
+                - wget -O orthanc_s3.py ${GitHubRepoURL}/raw/${GitHubRepoBranch}/dockerfile/orthanc_s3.py
+                - docker build --build-arg ORTHANC_VERSION="${OrthancDockerVersion}" -t ${RepositoryOrthanc}:latest .
             post_build:
               commands:
                 - CURRENT_DT=$(date +%Y%m%d-%H%M%S)
