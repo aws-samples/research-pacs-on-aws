@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 
-import base64
 import json
 import logging
 import re
@@ -23,6 +22,7 @@ import research_pacs.shared.dicom_json as rpacs_dicom_json
 import research_pacs.shared.util as rpacs_util
 from research_pacs.shared.database import DB, DBDicomJson, DBExportTasks
 from research_pacs.shared.orthanc import OrthancClient
+from research_pacs.website.auth import AuthenticationError, RequestAuthenticator
 from research_pacs.website.env import get_env
 from research_pacs.website.log import AccessLogger
 from research_pacs.website.permission import PermissionsManager, PermissionError
@@ -52,6 +52,14 @@ def main():
     client.add('access_logger', AccessLogger(env.access_log_file, env.log_excluded_prefixes, env.log_excluded_suffixes))
     client.add('orthanc', OrthancClient(env.orthanc_host, env.orthanc_user, env.orthanc_pwd))
     client.add('permissions', PermissionsManager(env.permissions_file, env.region))
+    client.add('auth', RequestAuthenticator(
+      region=env.region,
+      alb_arn=env.alb_arn,
+      user_pool_id=env.cognito_user_pool_id,
+      client_id=env.cognito_client_id,
+      claim_user=env.claim_user,
+      claim_groups=env.claim_groups
+    ))
 
   # Exit if any of the previous steps failed
   except Exception as e:
@@ -68,31 +76,28 @@ def main():
 
 def login_required(f):
   """
-  Retrieve the user name and the user groups from the JWT tokens passed by the Application Load 
-  Balancer via HTTP headers. The user name will be available in `g.user` and the groups in 
-  `g.groups`. The request is aborted is no user name is found.
+  Verify the identity tokens passed by the Application Load Balancer via HTTP headers, and store 
+  the user name in `g.user` and the user groups in `g.groups`. The request is aborted with HTTP 
+  401 if a token is missing or invalid. See `research_pacs.website.auth` for the checks.
   
   """
   @wraps(f)
   def wrapper(*args, **kwargs):
     g.user = None
     g.groups = []
-    
-    # Parse the ID Token and Access Token to find the user name and groups
-    for header in ('X-Amzn-Oidc-Data', 'X-Amzn-Oidc-Accesstoken'):
-      if header in request.headers:
-        encoded_payload = request.headers[header].split('.')[1]
-        # Add a padding that may be missing in the JWT value
-        encoded_payload_padding = encoded_payload + "====="
-        decoded_payload = base64.b64decode(encoded_payload_padding).decode('utf-8')
-        payload = json.loads(decoded_payload)
-        if env.claim_user in payload:
-          g.user = payload[env.claim_user]
-        if env.claim_groups in payload:
-          g.groups = payload[env.claim_groups]
-          
-    # Execute the wrapper function unless no user name was found
-    assert g.user != None, 'No user name'
+    try:
+      g.user, g.groups = client.auth.authenticate(request.headers)
+    except AuthenticationError as e:
+      # The reason never contains the token values
+      logger.warning(f'Rejected an unauthenticated request - Path={request.path} Reason={e}')
+      g.user = None
+      g.groups = []
+      flask.abort(401)
+    except Exception as e:
+      logger.error(f'Failed to verify the identity tokens - Path={request.path} Error={type(e).__name__}')
+      g.user = None
+      g.groups = []
+      flask.abort(401)
     return f(*args, **kwargs)
     
   return wrapper

@@ -59,8 +59,18 @@ def get_env():
   # Name of the JWT claim that contains the username. Default is username
   env.add('claim_user', 'RPACS_COGNITO_CLAIM_USERNAME', default="username")
   
-  # Name of the JWT claim that contains the username. Default is username
+  # Name of the JWT claim that contains the user groups. Default is cognito:groups
   env.add('claim_groups', 'RPACS_COGNITO_CLAIM_GROUPS', default="cognito:groups")
+
+  # ARN of the Application Load Balancer in front of the website. The website only accepts
+  # X-Amzn-Oidc-Data tokens whose `signer` is this ARN
+  env.add('alb_arn', 'RPACS_ALB_ARN')
+
+  # ID of the Amazon Cognito user pool that issues the access tokens
+  env.add('cognito_user_pool_id', 'RPACS_COGNITO_USER_POOL_ID')
+
+  # ID of the Amazon Cognito app client used by the Application Load Balancer
+  env.add('cognito_client_id', 'RPACS_COGNITO_CLIENT_ID')
 
   # Number of instances displayed in each Search results page
   env.add('results_per_page', 'RPACS_RESULTS_PER_PAGE', cast=int, default=200)

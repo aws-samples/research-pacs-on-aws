@@ -2040,6 +2040,12 @@ Resources:
               Value: !Sub https://${CognitoDomain}.auth.${AWS::Region}.amazoncognito.com/logout?client_id=${CognitoClient}&logout_uri=https://${ALB.DNSName}/
             - Name: RPACS_USER_GUIDE_URL
               Value: !Sub ${GitHubRepoURL}/blob/${GitHubRepoBranch}/doc/user-guide.md
+            - Name: RPACS_ALB_ARN
+              Value: !Ref ALB
+            - Name: RPACS_COGNITO_USER_POOL_ID
+              Value: !Ref CognitoUserPool
+            - Name: RPACS_COGNITO_CLIENT_ID
+              Value: !Ref CognitoClient
           Essential: true
           Image: !Sub '${RepositoryWebsite.RepositoryUri}:latest'
           LogConfiguration:

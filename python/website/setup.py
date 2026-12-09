@@ -14,7 +14,9 @@ setup(
   },
   install_requires=[
     'boto3',
+    'cryptography>=44.0.1',
     'flask',
+    'PyJWT>=2.10.1',
     'requests',
     'waitress'
   ]

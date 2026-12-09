@@ -1,11 +1,77 @@
 # Research PACS on AWS
 
+* [Security notice for existing deployments](#security-notice-for-existing-deployments)
 * [Challenge to solve](#challenge-to-solve)
 * [Solution presentation](#solution-presentation)
 * [Deploy the solution](#deploy-the-solution)
 * [Further reading](#further-reading)
 * [Releases](#releases)
 * [License](#license)
+
+## Security notice for existing deployments
+
+**Who is affected:** deployments whose self-service portal (website) was built from a version earlier than 1.1. Those versions trusted the identity headers added by the Application Load Balancer without verifying them. Anything that can reach the website on port 8080 without going through the load balancer could impersonate any user or group.
+
+**What to do:** update your deployment to this version. Update or redeploy the CloudFormation stack, so the website image is rebuilt from this version and the new environment variables `RPACS_ALB_ARN`, `RPACS_COGNITO_USER_POOL_ID` and `RPACS_COGNITO_CLIENT_ID` are set. The website tasks need outbound HTTPS access to `public-keys.auth.elb.<region>.amazonaws.com` and `cognito-idp.<region>.amazonaws.com`.
+
+**Until you can update:** make sure that only the load balancer can reach the website.
+
+* The website security group (`<stack-name>-Website`) must allow inbound traffic on port 8080 only from the load balancer's security group (`<stack-name>-ALB`), as the template does by default. Check it with:
+
+  ```bash
+  aws ec2 describe-security-groups --filters Name=group-name,Values=<stack-name>-Website,<stack-name>-ALB \
+    --query 'SecurityGroups[].[GroupName,GroupId]' --output text
+  aws ec2 describe-security-group-rules --filters Name=group-id,Values=<website-security-group-id> \
+    --query 'SecurityGroupRules[?!IsEgress].[FromPort,ToPort,ReferencedGroupInfo.GroupId,CidrIpv4,CidrIpv6,PrefixListId]' --output text
+  ```
+
+  Expect a single rule, `8080 8080 <ALB security group ID>`, with no CIDR or prefix list.
+* Every load balancer listener rule that forwards to the website must start with the `authenticate-cognito` action. No other load balancer, proxy or workload should forward requests to the website.
+
+**If you run the website container outside the CloudFormation template:** set `RPACS_ALB_ARN`, `RPACS_COGNITO_USER_POOL_ID` and `RPACS_COGNITO_CLIENT_ID` (see [Environment variables](doc/environment-variables.md)). The website doesn't start without them.
+
+### How to update an existing deployment
+
+Only the website image changes; the other images don't need rebuilding. Run the steps in this order. The new image refuses to start until the stack has added the new variables to the website task definition. The commands are for bash, with your stack name, its region and an S3 bucket you own in that region. The website is replaced with a rolling deployment, so the portal stays available.
+
+1. **Update the stack with this version's template**, keeping your current parameter values. This adds the new variables to the website task definition (the running image ignores them). The website image is built from the stack's `GitHubRepoURL` and `GitHubRepoBranch` parameters. If they point at a fork, tag or branch that doesn't contain this version, set them to one that does, instead of `UsePreviousValue`.
+
+   ```bash
+   STACK="<stack-name>"; REGION="<region>"; BUCKET="<bucket>"   # replace the placeholders
+   aws cloudformation describe-stacks --stack-name $STACK --query "Stacks[0].Parameters[?starts_with(ParameterKey,'GitHubRepo')]" --output text
+   aws s3 cp cfn-template/template.yaml s3://$BUCKET/research-pacs-template.yaml
+   PARAMS=$(aws cloudformation describe-stacks --stack-name $STACK --query 'Stacks[0].Parameters[].ParameterKey' --output text | tr '\t' '\n' | sed 's/.*/ParameterKey=&,UsePreviousValue=true/')
+   aws cloudformation update-stack --stack-name $STACK --capabilities CAPABILITY_IAM \
+     --template-url https://$BUCKET.s3.$REGION.amazonaws.com/research-pacs-template.yaml --parameters $PARAMS
+   aws cloudformation wait stack-update-complete --stack-name $STACK
+   ```
+
+2. **Rebuild the website image.** The stack update doesn't rebuild it. The image override replaces the template's CodeBuild image, which CodeBuild no longer offers.
+
+   ```bash
+   BUILD=$(aws codebuild start-build --project-name $STACK-Website \
+     --image-override aws/codebuild/amazonlinux2-x86_64-standard:4.0 --query build.id --output text)
+   until S=$(aws codebuild batch-get-builds --ids $BUILD --query 'builds[0].buildStatus' --output text); [ "$S" != IN_PROGRESS ]; do sleep 20; done; echo $S   # must be SUCCEEDED
+   ```
+
+3. **Redeploy the website service**, so it runs the new image:
+
+   ```bash
+   CLUSTER=$(aws cloudformation describe-stack-resource --stack-name $STACK --logical-resource-id Cluster --query StackResourceDetail.PhysicalResourceId --output text)
+   SERVICE=$(aws cloudformation describe-stack-resource --stack-name $STACK --logical-resource-id WebsiteService --query StackResourceDetail.PhysicalResourceId --output text)
+   aws ecs update-service --cluster $CLUSTER --service $SERVICE --force-new-deployment > /dev/null
+   aws ecs wait services-stable --cluster $CLUSTER --services $SERVICE
+   ```
+
+4. **Verify.** The running task's image digest must match the new `latest` image, and the website log must show `Starting website` with no `CRITICAL` line. Then sign in to the portal as usual.
+
+   ```bash
+   aws ecs describe-tasks --cluster $CLUSTER --tasks $(aws ecs list-tasks --cluster $CLUSTER --service-name $SERVICE --query 'taskArns[0]' --output text) --query "tasks[0].containers[?name=='main'].imageDigest" --output text
+   aws ecr describe-images --repository-name $STACK/website --image-ids imageTag=latest --query 'imageDetails[0].imageDigest' --output text
+   aws logs tail /$STACK/app-logs/Website --since 15m | grep -E 'Starting website|CRITICAL'
+   ```
+
+   From inside the VPC, a request to a website task on port 8080 without identity headers now returns HTTP 401 instead of 500.
 
 ## Challenge to solve
 
@@ -61,6 +127,13 @@ This is the primary and easiest deployment pattern. Follow these [instructions](
 The first Orthanc server and the de-identifier can be deployed either on AWS, or on premises if you choose to send already de-identified data to the cloud. Moreover, if you already have an on-premises system to de-identify medical images, you can choose to not deploy the first Orthanc server and the de-identifier, and forward the medical images directly to the second Orthanc server.
 
 Follow these [instructions](doc/deploy-others.md) to learn more about these other deployment patterns, and to get deployment instructions.
+
+### Run the website unit tests
+
+```bash
+pip install pytest PyJWT cryptography flask waitress boto3 requests psycopg2-binary pydicom pyyaml
+pytest python/website/tests
+```
 
 ## Further reading
 

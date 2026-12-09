@@ -64,8 +64,11 @@ RPACS_PERMISSIONS_FILE | Location of the YAML file that contains the profile def
 RPACS_LOG_FILE | Location of the file where access logs are appended. You must provide a local or locally-mounted file | *No default value*
 RPACS_LOG_EXCLUDED_PREFIXES | [Optional] List of request path prefixes, separated by a comma, that are not recorded into the access log file. By default, requests to the healthcheck URL or to the Orthanc Explorer static files are not recorded | /healthcheck,/app/
 RPACS_LOG_EXCLUDED_SUFFIXES | [Optional] List of request path suffixes, separated by a comma, that are not recorded into the access log file. By default, requests to JS, CSS and ICO files are excluded | .ico,.js,.css
-RPACS_COGNITO_CLAIM_USERNAME | [Optional] Name of the claim in the OpenID tokens (ID token or access token) that contains the username | username
-RPACS_COGNITO_CLAIM_GROUPS | [Optional] Name of the claim in the OpenID tokens (ID token or access token) that contains the list of user groups | cognito:groups
+RPACS_COGNITO_CLAIM_USERNAME | [Optional] Name of the claim that contains the username. It is read from the verified `X-Amzn-Oidc-Data` token first, then from the verified access token | username
+RPACS_COGNITO_CLAIM_GROUPS | [Optional] Name of the claim that contains the list of user groups. It is read from the verified access token (`X-Amzn-Oidc-Accesstoken`) | cognito:groups
+RPACS_ALB_ARN | ARN of the Application Load Balancer in front of the website. The website rejects `X-Amzn-Oidc-Data` tokens whose `signer` is not this ARN | *No default value*
+RPACS_COGNITO_USER_POOL_ID | ID of the Amazon Cognito user pool. Used to verify the access token (issuer and signing keys). Example: `us-east-1_AbCdEf123` | *No default value*
+RPACS_COGNITO_CLIENT_ID | ID of the Amazon Cognito app client used by the Application Load Balancer. The access token `client_id` must match it | *No default value*
 RPACS_RESULTS_PER_PAGE | [Optional] Number of DICOM instances displayed in each Search results page | 200
 RPACS_SERIES_HEADER_KEYWORDS | [Optional] List of top-level tag keywords, separated by a comma, to display for a Series header in the Search results page | Modality,StudyDescription,SeriesDescription
 RPACS_INSTANCE_HEADER_KEYWORDS | [Optional] List of top-level tag keywords, separated by a comma, to display for a Instance header in the Search results page | InstanceNumber
