@@ -40,13 +40,13 @@ Only the website image changes; the other images don't need rebuilding. Run the 
    STACK="<stack-name>"; REGION="<region>"; BUCKET="<bucket>"   # replace the placeholders
    aws cloudformation describe-stacks --stack-name $STACK --query "Stacks[0].Parameters[?starts_with(ParameterKey,'GitHubRepo')]" --output text
    aws s3 cp cfn-template/template.yaml s3://$BUCKET/research-pacs-template.yaml
-   PARAMS=$(aws cloudformation describe-stacks --stack-name $STACK --query 'Stacks[0].Parameters[].ParameterKey' --output text | tr '\t' '\n' | sed 's/.*/ParameterKey=&,UsePreviousValue=true/')
+   PARAMS=($(aws cloudformation describe-stacks --stack-name $STACK --query 'Stacks[0].Parameters[].ParameterKey' --output text | tr '\t' '\n' | sed 's/.*/ParameterKey=&,UsePreviousValue=true/'))
    aws cloudformation update-stack --stack-name $STACK --capabilities CAPABILITY_IAM \
-     --template-url https://$BUCKET.s3.$REGION.amazonaws.com/research-pacs-template.yaml --parameters $PARAMS
+     --template-url https://$BUCKET.s3.$REGION.amazonaws.com/research-pacs-template.yaml --parameters "${PARAMS[@]}"
    aws cloudformation wait stack-update-complete --stack-name $STACK
    ```
 
-2. **Rebuild the website image.** The stack update doesn't rebuild it. The image override replaces the template's CodeBuild image, which CodeBuild no longer offers.
+2. **Rebuild the website image.** The stack update doesn't rebuild it. The image override makes this build use the newer CodeBuild image that the updated template uses (`standard:3.0` is no longer in CodeBuild's curated image list).
 
    ```bash
    BUILD=$(aws codebuild start-build --project-name $STACK-Website \
