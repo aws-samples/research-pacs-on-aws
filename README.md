@@ -40,13 +40,13 @@ Only the website image changes; the other images don't need rebuilding. Run the 
    STACK="<stack-name>"; REGION="<region>"; BUCKET="<bucket>"   # replace the placeholders
    aws cloudformation describe-stacks --stack-name $STACK --query "Stacks[0].Parameters[?starts_with(ParameterKey,'GitHubRepo')]" --output text
    aws s3 cp cfn-template/template.yaml s3://$BUCKET/research-pacs-template.yaml
-   PARAMS=$(aws cloudformation describe-stacks --stack-name $STACK --query 'Stacks[0].Parameters[].ParameterKey' --output text | tr '\t' '\n' | sed 's/.*/ParameterKey=&,UsePreviousValue=true/')
+   PARAMS=($(aws cloudformation describe-stacks --stack-name $STACK --query 'Stacks[0].Parameters[].ParameterKey' --output text | tr '\t' '\n' | sed 's/.*/ParameterKey=&,UsePreviousValue=true/'))
    aws cloudformation update-stack --stack-name $STACK --capabilities CAPABILITY_IAM \
-     --template-url https://$BUCKET.s3.$REGION.amazonaws.com/research-pacs-template.yaml --parameters $PARAMS
+     --template-url https://$BUCKET.s3.$REGION.amazonaws.com/research-pacs-template.yaml --parameters "${PARAMS[@]}"
    aws cloudformation wait stack-update-complete --stack-name $STACK
    ```
 
-2. **Rebuild the website image.** The stack update doesn't rebuild it. The image override replaces the template's CodeBuild image, which CodeBuild no longer offers.
+2. **Rebuild the website image.** The stack update doesn't rebuild it. The image override makes this build use the newer CodeBuild image that the updated template uses (`standard:3.0` is no longer in CodeBuild's curated image list).
 
    ```bash
    BUILD=$(aws codebuild start-build --project-name $STACK-Website \
@@ -121,6 +121,11 @@ It also uses [Orthanc](https://www.orthanc-server.com/), a popular open-source P
 ### Deploy all components on AWS
 
 This is the primary and easiest deployment pattern. Follow these [instructions](doc/deploy-all-aws.md) to provision the required resources using AWS CloudFormation, and configure the solution.
+
+Notes for new and existing stacks:
+
+* **Docker Hub pull limits:** the Orthanc image builds `FROM orthancteam/orthanc` on Docker Hub. CodeBuild pulls it anonymously from shared IP addresses, so a build can fail with `toomanyrequests: You have reached your unauthenticated pull rate limit`. To avoid this, create an [Amazon ECR pull through cache rule](https://docs.aws.amazon.com/AmazonECR/latest/userguide/pull-through-cache.html) for Docker Hub (it requires Docker Hub credentials in AWS Secrets Manager), then change the `FROM` line in `dockerfile/orthanc.Dockerfile` on your branch to the cached image, `<account>.dkr.ecr.<region>.amazonaws.com/<prefix>/orthancteam/orthanc`.
+* **Aurora version on stack updates:** the template uses Aurora PostgreSQL 15.19. Updating an existing stack that runs an older 15.x minor version upgrades the database cluster, which interrupts database connections for a few minutes. Plan the update for a maintenance window. To stay on your current version, first check it with `aws rds describe-db-clusters --db-cluster-identifier <cluster> --query 'DBClusters[0].EngineVersion'`, then set `EngineVersion` in your copy of the template to that value before updating. CloudFormation can't move a cluster to an older version, so don't set a version lower than the one the cluster runs.
 
 ### Other deployment patterns
 
